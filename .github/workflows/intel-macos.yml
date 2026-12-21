@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - feature/intel-macos-x64
-  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -19,6 +18,7 @@ jobs:
       MACOS_RUNTIME_ID: osx-x64
       DOTNET_NOLOGO: "true"
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      HOMEBREW_NO_AUTO_UPDATE: "1"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
