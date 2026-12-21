@@ -1,11 +1,17 @@
 #!/usr/bin/env bash
-# Builds a standalone Apple Silicon app bundle: dist/Plumbob Engine.app
+# Builds a standalone macOS app bundle for osx-arm64 (default) or osx-x64 (Intel).
 # It contains the unified self-contained .NET 9 + SDL3 client and in-process simulation engine, with zero game assets.
 # Players choose their own installed game folder on first launch.
 #   tools/package_release.command [VERSION]
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 version="${1:-0.9.9}"
+rid="${MACOS_RUNTIME_ID:-osx-arm64}"
+case "$rid" in
+  osx-arm64) mac_arch=arm64; archive_arch=arm64 ;;
+  osx-x64) mac_arch=x86_64; archive_arch=x64 ;;
+  *) echo "Unsupported MACOS_RUNTIME_ID: $rid (use osx-arm64 or osx-x64)" >&2; exit 1 ;;
+esac
 build="$(date +%Y%m%d%H%M)"
 dist="$root/dist"
 target_app="$dist/Plumbob Engine.app"
@@ -19,11 +25,11 @@ mkdir -p "$DOTNET_CLI_HOME" "$NUGET_PACKAGES"
 rm -rf "$app" "$publish_dir"
 mkdir -p "$dist" "$work" "$publish_dir"
 
-dotnet restore "$root/native/SimsSDL/SimsSDL.csproj" -r osx-arm64 \
+dotnet restore "$root/native/SimsSDL/SimsSDL.csproj" -r "$rid" \
   -p:EnableWindowsTargeting=true -p:NuGetAudit=false --disable-build-servers -nologo
 
 dotnet clean "$root/native/SimsSDL/SimsSDL.csproj" -c Release -p:EnableWindowsTargeting=true --disable-build-servers -nologo >/dev/null
-dotnet publish "$root/native/SimsSDL/SimsSDL.csproj" -c Release -r osx-arm64 --self-contained true \
+dotnet publish "$root/native/SimsSDL/SimsSDL.csproj" -c Release -r "$rid" --self-contained true \
   --no-restore -p:Version="$version" -p:InformationalVersion="$version" \
   -p:EnableWindowsTargeting=true -p:NuGetAudit=false -p:DebugType=None -p:DebugSymbols=false \
   -p:Deterministic=true -p:PathMap="$root=/src" --disable-build-servers -o "$publish_dir"
@@ -55,7 +61,7 @@ fi
 if [[ -f "$root/dist/sims1-icon.png" ]]; then
   cp "$root/dist/sims1-icon.png" "$app/Contents/Resources/sims1-icon.png"
 fi
-sed -e "s/__VERSION__/$version/" -e "s/__BUILD__/$build/" "$root/native/SimsSDL/ReleaseInfo.plist" > "$app/Contents/Info.plist"
+sed -e "s/__VERSION__/$version/" -e "s/__BUILD__/$build/" -e "s/__MAC_ARCH__/$mac_arch/" "$root/native/SimsSDL/ReleaseInfo.plist" > "$app/Contents/Info.plist"
 
 sdl_source="${SDL3_DYLIB:-}"
 if [[ -z "$sdl_source" || ! -f "$sdl_source" ]]; then
@@ -98,13 +104,13 @@ else
   exit 1
 fi
 
-game_args=(--platform macos)
+game_args=(--platform macos --mac-arch "$mac_arch")
 if [[ -d "$root/runtime/game" ]]; then game_args+=(--game "$root/runtime/game"); fi
 if [[ -n "${SIMS_GAME_DIR:-}" ]]; then game_args+=(--game "$SIMS_GAME_DIR"); fi
 python3 "$root/tools/checks/check_release_bundle.py" "$app" "${game_args[@]}"
 if [[ -e "$target_app" ]]; then mv "$target_app" "$work/previous-Plumbob Engine.app"; fi
 mv "$app" "$target_app"
-zip_path="$dist/Plumbob-Engine-macOS-arm64.zip"
+zip_path="$dist/Plumbob-Engine-macOS-$archive_arch.zip"
 rm -f "$zip_path"
 if command -v ditto >/dev/null 2>&1; then
   ditto -c -k --sequesterRsrc --keepParent "$target_app" "$zip_path"

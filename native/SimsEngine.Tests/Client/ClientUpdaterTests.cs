@@ -19,6 +19,15 @@ public sealed class ClientUpdaterTests
     }
 
     [Fact]
+    public void ExpectedAssetName_RecognizesBothMacArchitectures()
+    {
+        Assert.Equal("Plumbob-Engine-macOS-arm64.zip",
+            ClientUpdater.ExpectedAssetName(OSPlatform.OSX, Architecture.Arm64));
+        Assert.Equal("Plumbob-Engine-macOS-x64.zip",
+            ClientUpdater.ExpectedAssetName(OSPlatform.OSX, Architecture.X64));
+    }
+
+    [Fact]
     public void TryParseReleaseVersion_NormalizesStableTagsAndRejectsPrereleases()
     {
         Assert.True(ClientUpdater.TryParseReleaseVersion("v0.8.7", out Version v1, out string d1));
