@@ -47,6 +47,7 @@ internal sealed class Options
 
     public bool? EdgeScroll { get; set; }
     public bool? AutoCenter { get; set; }
+    public bool? HighPixelDensity { get; set; }
     public bool? ShaderHotReload { get; set; }
     public bool MuteCapture { get; set; }
 
@@ -121,6 +122,12 @@ internal sealed class Options
                     break;
                 case "--no-ambient":
                     Ambient = false;
+                    break;
+                case "--retina":
+                    HighPixelDensity = true;
+                    break;
+                case "--no-retina":
+                    HighPixelDensity = false;
                     break;
                 case "--no-audio":
                     Audio = false;
@@ -400,7 +407,7 @@ internal static unsafe partial class Program
                     [--scale 2] [--no-lighting] [--no-ambient]
             SimsSDL [--house <1-100>] [--game <game dir> | --choose-game] [--workspace <repo>] [--data-root <dir>] [--profile player]
                     [--neighborhood 1] [--speed 0|1|3|10] [--answer-dialogs] [--no-audio] [--packs <dir>] [--script <file>]
-                    [--log <file>] [--gpu-driver <direct3d12|vulkan|metal>] [--hot-reload-shaders | --no-hot-reload-shaders]
+                    [--log <file>] [--gpu-driver <direct3d12|vulkan|metal>] [--retina|--no-retina] [--hot-reload-shaders | --no-hot-reload-shaders]
             SimsSDL [--packs <dir>] --pack-report | --validate-packs | --list-plugins | --trust-plugin <pack> | --revoke-plugin <pack>
                     | --allocate-object-guid <name> --pack-id <pack> | --reserve-object-guid <name> --pack-id <pack> | --mount <dir>
 
@@ -1083,13 +1090,49 @@ internal static unsafe partial class Program
         }
     }
 
+    // The original Intel Mac build drew a 2x Retina framebuffer even in a normal
+    // window. On Radeon Pro hardware the extra lot passes can make the frame
+    // swapchain-bound. Preserve high-DPI defaults everywhere except Intel macOS.
+    // A CLI switch takes precedence over the optional environment override.
+    internal static bool PreferHighPixelDensity(
+        bool isMacOS,
+        System.Runtime.InteropServices.Architecture architecture,
+        bool? commandLineOverride,
+        string? environmentOverride)
+    {
+        if (commandLineOverride is bool explicitlySet)
+            return explicitlySet;
+
+        switch (environmentOverride?.Trim().ToLowerInvariant())
+        {
+            case "1":
+            case "true":
+            case "yes":
+            case "on":
+                return true;
+            case "0":
+            case "false":
+            case "no":
+            case "off":
+                return false;
+        }
+
+        return !isMacOS || architecture != System.Runtime.InteropServices.Architecture.X64;
+    }
+
     private static void RunWindow(Options options, LotRenderer renderer, LiveController? live = null, InputScript? script = null)
     {
+        bool useRetina = PreferHighPixelDensity(
+            OperatingSystem.IsMacOS(),
+            System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture,
+            options.HighPixelDensity,
+            Environment.GetEnvironmentVariable("PLUMBOB_MAC_RETINA"));
+        AppLog.Info($"Window pixel density preference: {(useRetina ? "Retina" : "standard 1x")} (macOS={OperatingSystem.IsMacOS()}, architecture={System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture}).");
         nint window = SDL_CreateWindow(
             "Plumbob Engine",
             options.Width,
             options.Height,
-            SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+            SDL_WINDOW_RESIZABLE | (useRetina ? SDL_WINDOW_HIGH_PIXEL_DENSITY : 0UL));
         if (window == nint.Zero)
         {
             throw new SDLError("SDL_CreateWindow");

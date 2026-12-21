@@ -1,0 +1,66 @@
+name: Intel Mac build (Plumbob Engine)
+
+on:
+  push:
+    branches:
+      - feature/intel-macos-x64
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  macos-x64:
+    name: Build macOS x86-64 app
+    runs-on: macos-15-intel
+    timeout-minutes: 50
+    env:
+      MACOS_RUNTIME_ID: osx-x64
+      DOTNET_NOLOGO: "true"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Confirm Intel runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          uname -m
+          test "$(uname -m)" = "x86_64"
+
+      - name: Install .NET 9 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: Install SDL3 (Intel Homebrew build)
+        run: brew install sdl3
+
+      - name: Build and verify self-contained Intel Mac app
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/package_release.command 0.9.9
+          app="dist/Plumbob Engine.app"
+          file "$app/Contents/MacOS/SimsSDL"
+          file "$app/Contents/Frameworks/libSDL3.0.dylib"
+          python3 tools/checks/check_release_bundle.py "$app" --platform macos --mac-arch x86_64
+          codesign --verify --deep --verbose=2 "$app"
+          test -s dist/Plumbob-Engine-macOS-x64.zip
+
+      - name: Run unit tests without game data
+        shell: bash
+        run: |
+          dotnet test native/SimsEngine.Tests/SimsEngine.Tests.csproj -c Release \
+            -p:EnableWindowsTargeting=true -p:NuGetAudit=false --nologo \
+            --filter "FullyQualifiedName!~E2E"
+
+      - name: Upload Intel Mac app (ZIP)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Plumbob-Engine-macOS-x64
+          path: dist/Plumbob-Engine-macOS-x64.zip
+          if-no-files-found: error
+          retention-days: 30

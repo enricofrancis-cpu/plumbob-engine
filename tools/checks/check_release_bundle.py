@@ -155,7 +155,7 @@ def check_otool_dependencies(binary: Path) -> None:
             raise SystemExit(f"Non-portable dependency in {binary}: {dep}")
 
 
-def check_macos(bundle: Path) -> None:
+def check_macos(bundle: Path, arch: str = "arm64") -> None:
     contents = bundle / "Contents"
     macos_dir = contents / "MacOS"
     exe = macos_dir / "SimsSDL"
@@ -186,10 +186,11 @@ def check_macos(bundle: Path) -> None:
         require_file(macos_dir / name, f"macOS runtime file {name}")
     check_plugin_api_version(macos_dir / "SimsPluginApi.dll")
 
+    accepted_arch_tokens = ("arm64", "aarch64") if arch == "arm64" else ("x86_64",)
     for mach in (exe, sdl_dylib):
         file_out = subprocess.run(["file", str(mach)], check=True, capture_output=True, text=True).stdout
-        if "arm64" not in file_out and "aarch64" not in file_out:
-            raise SystemExit(f"Expected arm64 Mach-O binary at {mach}, got: {file_out.strip()}")
+        if not any(token in file_out for token in accepted_arch_tokens):
+            raise SystemExit(f"Expected {arch} Mach-O binary at {mach}, got: {file_out.strip()}")
         check_otool_dependencies(mach)
 
 
@@ -241,12 +242,13 @@ def main() -> int:
     parser.add_argument("bundle", type=Path, help="Path to Plumbob Engine.app or Windows/Linux dist directory")
     parser.add_argument("--platform", choices=("auto", "macos", "windows", "linux"), default="auto")
     parser.add_argument("--game", type=Path, action="append", default=[], help="Original Sims 1 game dir to verify zero overlap")
+    parser.add_argument("--mac-arch", choices=("arm64", "x86_64"), default="arm64", help="Required macOS binary architecture")
     args = parser.parse_args()
 
     platform = detect_platform(args.bundle, args.platform)
     check_common(args.bundle, args.game)
     if platform == "macos":
-        check_macos(args.bundle)
+        check_macos(args.bundle, arch=args.mac_arch)
     elif platform == "windows":
         check_windows(args.bundle)
     else:

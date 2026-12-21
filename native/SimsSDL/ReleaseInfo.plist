@@ -11,7 +11,7 @@
   <key>CFBundleVersion</key><string>__BUILD__</string>
   <key>CFBundleShortVersionString</key><string>__VERSION__</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
-  <key>LSArchitecturePriority</key><array><string>arm64</string></array>
+  <key>LSArchitecturePriority</key><array><string>__MAC_ARCH__</string></array>
   <key>NSPrincipalClass</key><string>NSApplication</string>
   <key>NSHighResolutionCapable</key><true/>
 </dict>

@@ -187,7 +187,12 @@ public static class ClientUpdater
         bool isMac = platform.HasValue ? platform.Value == OSPlatform.OSX : OperatingSystem.IsMacOS();
         if (isMac)
         {
-            return arch == Architecture.Arm64 ? "Plumbob-Engine-macOS-arm64.zip" : null;
+            return arch switch
+            {
+                Architecture.Arm64 => "Plumbob-Engine-macOS-arm64.zip",
+                Architecture.X64 => "Plumbob-Engine-macOS-x64.zip",
+                _ => null,
+            };
         }
 
         bool isWin = platform.HasValue ? platform.Value == OSPlatform.Windows : OperatingSystem.IsWindows();
