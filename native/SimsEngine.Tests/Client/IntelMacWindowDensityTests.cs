@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using SimsSDL;
+using ClientProgram = SimsSDL.Program;
 
 namespace SimsEngine.Tests.Client;
 
@@ -11,7 +12,7 @@ public sealed class IntelMacWindowDensityTests
     [InlineData(false, Architecture.X64, true)]
     public void PlatformDefaults(bool isMac, Architecture arch, bool expected)
     {
-        Assert.Equal(expected, Program.PreferHighPixelDensity(isMac, arch, null, null));
+        Assert.Equal(expected, ClientProgram.PreferHighPixelDensity(isMac, arch, null, null));
     }
 
     [Theory]
@@ -22,14 +23,14 @@ public sealed class IntelMacWindowDensityTests
     [InlineData("0", false)]
     public void EnvironmentOverride(string option, bool expected)
     {
-        Assert.Equal(expected, Program.PreferHighPixelDensity(true, Architecture.X64, null, option));
+        Assert.Equal(expected, ClientProgram.PreferHighPixelDensity(true, Architecture.X64, null, option));
     }
 
     [Fact]
     public void CommandLineOverridesEnvironment()
     {
-        Assert.True(Program.PreferHighPixelDensity(true, Architecture.X64, true, "0"));
-        Assert.False(Program.PreferHighPixelDensity(false, Architecture.X64, false, "1"));
+        Assert.True(ClientProgram.PreferHighPixelDensity(true, Architecture.X64, true, "0"));
+        Assert.False(ClientProgram.PreferHighPixelDensity(false, Architecture.X64, false, "1"));
     }
 
     [Fact]
